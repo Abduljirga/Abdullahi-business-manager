@@ -34,7 +34,7 @@ $('submitFin').onclick=async()=>{let amount=Number($('finAmount').value),descrip
 window.reviewFin=async(id,decision)=>{if(!admin)return;let {error}=await db.from('ab_financial_submissions').update({status:decision,reviewed_by:user.id,reviewed_at:new Date().toISOString()}).eq('id',id).eq('status','pending');if(error)return msg(error.message);msg(decision==='approved'?'An amince da rahoton.':'An ƙi rahoton.',true);load()};await load();})();
 </script>
 <script>
-/* Hausa is the default language. Language choice is remembered on this device. */
+/* Simple, reliable Hausa/English switch. */
 (()=>{
  const pairs = [
  ['Gudanar da kasuwanci','Business Management'],['Fita','Log out'],['Ana duba asusu…','Loading account…'],
@@ -54,56 +54,36 @@ window.reviewFin=async(id,decision)=>{if(!admin)return;let {error}=await db.from
  ['Rahotannin kuɗi','Financial Reports'],['Rana','Date'],['Bayanin','Description'],['Hali','Status'],
  ['Amince','Approve'],['Ƙi','Reject'],['Tarihin invoices','Invoice History'],['Lambar invoice','Invoice Number'],
  ['Abokin ciniki','Customer'],['Jimilla','Total'],['Wanda ya yi','Created By'],
- ['An kunna duba tarihin invoices. Ba a kunna sabon sayarwa daga wannan shafi ba tukuna; sai an tabbatar da aikin rage stock da tsarin rangwame a database.','Invoice history is available. New sales are not enabled on this page yet; stock deduction and discount handling must first be confirmed in the database.'],
- ['Tsarin V6 · Bayanan suna cikin Supabase. Izini yana ƙarƙashin RLS.','V6 System · Data is stored in Supabase. Access is controlled by RLS.'],
  ['Saita farashin reshe','Set Branch Prices'],['Reshe','Branch'],['Farashin sayarwa (₦)','Selling Price (₦)'],
- ['Ajiye farashi','Save Price'],['Unit','Unit'],['buhu 50kg / carton','50kg bag / carton'],
- ['Main Store','Main Store'],['Zaɓi','Select'],['Zaɓi Store','Select Store'],
- ['Babu stock.','No stock records.'],['Babu rahoton jiran dubawa.','No reports awaiting review.'],
- ['Babu invoice.','No invoices.'],['Shigar da sunan Branch.','Enter a branch name.'],
- ['Zaɓi Branch, Store, Kaya sannan ka shigar da adadi mai kyau.','Select a branch, store and product, then enter a valid quantity.'],
- ['An yi record na kaya kuma an ƙara shi a stock.','Goods received and stock quantity updated.'],
- ['An ƙirƙiri Branch tare da Main Store.','Branch created with Main Store.'],
- ['Ƙara kaya.','Product added.'],['An ƙara store.','Store added.'],
- ['An sabunta farashin.','Price updated.'],['An aika rahoto. Yana jiran amincewar Super Admin.','Report submitted. Awaiting Super Admin approval.'],
- ['An amince da rahoton.','Report approved.'],['An ƙi rahoton.','Report rejected.'],
- ['Ba a iya ƙara Branch ba:','Could not add branch:'],['An kasa duba stock:','Could not check stock:'],
- ['An kasa ƙara stock:','Could not update stock:'],['An kasa yin record na kaya:','Could not record incoming goods:'],
- ['Rassa:','Branches:'],['Stores','Stores'],['Stock','Stock'],['Invoices','Invoices']
+ ['Ajiye farashi','Save Price'],['Zaɓi','Select'],['Zaɓi Store','Select Store'],['Babu stock.','No stock records.'],
+ ['Babu rahoton jiran dubawa.','No reports awaiting review.'],['Babu invoice.','No invoices.'],
+ ['Shigar da sunan Branch.','Enter a branch name.'],['An ƙirƙiri Branch tare da Main Store.','Branch created with Main Store.'],
+ ['An ƙara kaya.','Product added.'],['An ƙara store.','Store added.'],['An sabunta farashin.','Price updated.']
  ];
- const toEn=new Map(pairs),toHa=new Map(pairs.map(([ha,en])=>[en,ha]));
- let lang=localStorage.getItem('ab_business_language')||'ha';
- function convert(text,map){
-   let out=text;
-   const entries=[...map.entries()].sort((a,b)=>b[0].length-a[0].length);
-   for(const [a,b] of entries) out=out.split(a).join(b);
+ const btn=document.getElementById('languageToggle');
+ if(!btn) return;
+ let lang='ha';
+ const originalNodes=[];
+ const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
+ let n; while((n=walker.nextNode())) { if(n!==btn.firstChild) originalNodes.push([n,n.nodeValue]); }
+ const originalPlaceholders=[...document.querySelectorAll('input[placeholder],textarea[placeholder]')].map(el=>[el,el.placeholder]);
+ function translate(value,toEnglish){
+   let out=value;
+   const list=toEnglish?pairs:pairs.map(([a,b])=>[b,a]);
+   list.sort((a,b)=>b[0].length-a[0].length);
+   for(const [from,to] of list) out=out.split(from).join(to);
    return out;
  }
- function paint(){
-   const map=lang==='en'?toEn:toHa;
-   const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
-   let node;while(node=walker.nextNode()){if(node.nodeValue.trim())node.nodeValue=convert(node.nodeValue,map);}
-   document.querySelectorAll('input[placeholder],textarea[placeholder]').forEach(el=>el.placeholder=convert(el.placeholder,map));
+ window.abToggleLanguage=function(){
+   lang=lang==='ha'?'en':'ha';
+   for(const [node,original] of originalNodes){ if(node.isConnected) node.nodeValue=translate(original,lang==='en'); }
+   for(const [el,original] of originalPlaceholders){ if(el.isConnected) el.placeholder=translate(original,lang==='en'); }
    document.documentElement.lang=lang;
-   const btn=document.getElementById('languageToggle');if(btn)btn.textContent=lang==='ha'?'English':'Hausa';
- }
- document.getElementById('languageToggle').addEventListener('click',()=>{
-   // Restore the original Hausa strings before applying the other language.
-   if(lang==='en'){
-     lang='ha';
-     const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);let n;
-     while(n=walker.nextNode()) if(n.nodeValue.trim()) n.nodeValue=convert(n.nodeValue,toHa);
-     document.querySelectorAll('input[placeholder],textarea[placeholder]').forEach(el=>el.placeholder=convert(el.placeholder,toHa));
-   }else{
-     lang='en';paint();
-   }
-   localStorage.setItem('ab_business_language',lang);
-   document.documentElement.lang=lang;
-   document.getElementById('languageToggle').textContent=lang==='ha'?'English':'Hausa';
- });
- // Apply Hausa by default; English is retained if the user selected it previously.
- if(lang==='en') paint();
- else {document.documentElement.lang='ha';document.getElementById('languageToggle').textContent='English';}
+   btn.textContent=lang==='ha'?'English':'Hausa';
+   try{localStorage.setItem('ab_business_language',lang);}catch(e){}
+ };
+ btn.onclick=window.abToggleLanguage;
+ try{if(localStorage.getItem('ab_business_language')==='en') window.abToggleLanguage();}catch(e){}
 })();
 </script>
 </body></html>
